@@ -41,6 +41,7 @@
     const Background = document.getElementById("background");
     const Cancel = document.getElementById("Cancel");
     const editVendorContainer = document.getElementById("editvendorcontainer");
+    const addVendorContainer = document.getElementById("addvendorcontainer");
 
 
     // Students and Vendors toggle pill
@@ -50,18 +51,20 @@
     Choice1.addEventListener("click", function () {
         document.body.classList.remove("vendor-mode");
         AddStudents.textContent = "+ Add Students";
+        updatePendingCount();
     });
 
     Choice2.addEventListener("click", function () {
         document.body.classList.add("vendor-mode");
         AddStudents.textContent = "+ Add Vendor";
+        updateVendorStatusCounts();
     });
 
 
     // Opening and Closing the Addstudent or customer login 
     AddStudents.addEventListener("click", function(){
         if (document.body.classList.contains("vendor-mode")) {
-            editVendorContainer.classList.add("on");
+            addVendorContainer.classList.add("on");
         } else {
             Background.classList.add("is-open");
         }
@@ -85,6 +88,7 @@
     const savecustomer = document.getElementById("savecustomer");
     const innerApprovalContainer = document.getElementById("innerapprovalcontainer");
     const pendingCounter = document.getElementById("s1");
+    const approvedCounter = document.getElementById("s2");
     const studentStorageKey = "iskoeats.savedStudents";
 
     function createStatusBadge(status) {
@@ -127,7 +131,7 @@
 
         //this is the status container as a whole including those edit and delete
         const messageicon = document.createElement("i");
-        messageicon.classList.add("fa-regular", "fa-paper-plane", "student-message");
+        messageicon.classList.add("fa-regular", "fa-paper-plane", "student-report");
 
         const editbutton = document.createElement("button");
         editbutton.type = "button";
@@ -154,27 +158,48 @@
     }
 
 
-    // Count visible Pending badges; call after loading, adding, or editing students.
+    // Count visible student statuses after loading, adding, or editing students.
     function updatePendingCount() {
-        const pendingBadges = innerApprovalContainer.querySelectorAll(
-            "#statusinfo > #pending, .statusinfo > .pending"
-        );
         let pendingCount = 0;
+        let approvedCount = 0;
 
-        pendingBadges.forEach(function(badge) {
-            if (window.getComputedStyle(badge).display !== "none") {
+        savedStudents.forEach(function(student) {
+            const status = student.status || "Pending";
+            if (status === "Pending") {
                 pendingCount += 1;
+            } else if (status === "Approved") {
+                approvedCount += 1;
             }
         });
 
         pendingCounter.textContent = String(pendingCount);
+        approvedCounter.textContent = String(approvedCount);
     }
 
 
     // DATABASE TODO (load): replace this localStorage read with a GET request to your Java API.
+    const storedStudents = localStorage.getItem(studentStorageKey);
     const savedStudents = JSON.parse(localStorage.getItem(studentStorageKey) || "[]");
     if (!Array.isArray(savedStudents)) {
         throw new TypeError("Saved student data must be an array.");
+    }
+
+    const initialStudentRow = innerApprovalContainer.querySelector("#customerinfo");
+    if (storedStudents === null && initialStudentRow) {
+        const initialStudent = {
+            name: initialStudentRow.querySelector("#Nameinfo").textContent.trim(),
+            email: initialStudentRow.querySelector("#Emailinfo").textContent.trim(),
+            id: initialStudentRow.querySelector("#Idinfo").textContent.trim(),
+            status: "Pending"
+        };
+        if (initialStudent.name && initialStudent.email && initialStudent.id) {
+            savedStudents.push(initialStudent);
+        }
+        localStorage.setItem(studentStorageKey, JSON.stringify(savedStudents));
+    }
+
+    if (initialStudentRow) {
+        initialStudentRow.remove();
     }
 
     savedStudents.forEach(function(student, index) {
@@ -189,7 +214,9 @@
             throw new TypeError("A saved student record is invalid.");
         }
 
-        innerApprovalContainer.appendChild(createStudentRow(student, index));
+        if ((student.status || "Pending") !== "Approved") {
+            innerApprovalContainer.appendChild(createStudentRow(student, index));
+        }
     });
 
     savecustomer.addEventListener("click", function(){
@@ -236,18 +263,6 @@
     const editStudentContainer = document.getElementById("editstudentcontainer");
     const studentStatus = editStudentContainer.querySelector("#editstatus");
     const editCustomerSave = editStudentContainer.querySelector("#saveeditcustomer"); // Save button for the saveeditcustomer handler.
-    const studentStatusBadges = document.querySelectorAll("#approvalcontainer #statusinfo > span");
-    let currentStudentStatus = studentStatus.value;
-
-
-    // Shows the selected status badge for the customer.
-    function showStudentStatus(status) {
-        studentStatusBadges.forEach(function(statusBadge) {
-            statusBadge.style.display = statusBadge.id === status.toLowerCase() ? "flex" : "none";
-        });
-    }
-
-    showStudentStatus(currentStudentStatus);
     updatePendingCount();
 
     let editingStudentRow = null;
@@ -287,22 +302,14 @@
         editStudentContainer.querySelector("#studentid").value =
             studentinnercontainerinfo.querySelector("#Idinfo, .Idinfo").textContent.trim();
 
-        if (studentinnercontainerinfo.id === "customerinfo") {
-            studentStatus.value = currentStudentStatus;
-        } else {
-            studentStatus.value =
-                studentinnercontainerinfo.querySelector(".statusinfo > span").textContent.trim();
-        }
+        studentStatus.value =
+            studentinnercontainerinfo.querySelector(".statusinfo > span").textContent.trim();
 
     });
 
     Cancel2.addEventListener("click", function(){
         editStudentContainer.classList.remove("open");
         editingStudentRow = null;
-    });
-
-    Cancel2.addEventListener("click", function(){
-        studentStatus.value = currentStudentStatus;
     });
 
 
@@ -331,25 +338,22 @@
         };
         const savedIndex = editingStudentRow.dataset.savedStudentIndex;
 
-        if (savedIndex !== undefined) {
-            const index = Number(savedIndex);
-            if (!Number.isInteger(index) || index < 0 || index >= savedStudents.length) {
-                throw new RangeError("The saved student row no longer matches its stored record.");
-            }
-
-            const updatedStudents = savedStudents.slice();
-            updatedStudents[index] = updatedStudent;
-            localStorage.setItem(studentStorageKey, JSON.stringify(updatedStudents));
-            savedStudents[index] = updatedStudent;
+        if (savedIndex === undefined) {
+            throw new Error("The edited student row is not linked to saved data.");
         }
 
-        editingStudentRow.querySelector("#Nameinfo, .Nameinfo").textContent = name;
-        editingStudentRow.querySelector("#Emailinfo, .Emailinfo").textContent = email;
-        editingStudentRow.querySelector("#Idinfo, .Idinfo").textContent = id;
+        const index = Number(savedIndex);
+        if (!Number.isInteger(index) || index < 0 || index >= savedStudents.length) {
+            throw new RangeError("The saved student row no longer matches its stored record.");
+        }
 
-        if (editingStudentRow.id === "customerinfo") {
-            currentStudentStatus = studentStatus.value;
-            showStudentStatus(currentStudentStatus);
+        const updatedStudents = savedStudents.slice();
+        updatedStudents[index] = updatedStudent;
+        localStorage.setItem(studentStorageKey, JSON.stringify(updatedStudents));
+        savedStudents[index] = updatedStudent;
+
+        if (updatedStudent.status === "Approved") {
+            editingStudentRow.remove();
         } else {
             editingStudentRow.querySelector(".statusinfo").replaceChildren(
                 createStatusBadge(studentStatus.value)
@@ -365,16 +369,411 @@
 
 
 
-    
-    // EDIT VENDOR FORM
-    const editVendorForm = editVendorContainer.querySelector("#innereditvendorcontainer");
-    const edit2 = document.getElementById("edit2");
-    const Cancel3 = editVendorForm.querySelector("#Cancel3");
 
-    edit2.addEventListener("click", function(){
+
+
+    
+    // ===== VENDOR STATUS: ADD, EDIT, AND DISPLAY =====
+    // Vendor status handlers are grouped here so they are easy to find.
+    const vendorList = document.getElementById("innervendorcontainer");
+    const vendorTemplate = vendorList.querySelector(".vendor-row");
+    const vendorDocumentsModal = document.getElementById("vendor-documents-modal");
+    const vendorDocumentsName = vendorDocumentsModal.querySelector("#vendorname");
+    const closeVendorDocumentsButton = vendorDocumentsModal.querySelector(".document-modal-close");
+    const editVendorForm = editVendorContainer.querySelector("#innereditvendorcontainer");
+    const editVendorStatus = editVendorForm.querySelector("#editvendorstatus");
+    const editVendorVerification = editVendorForm.querySelector("#editvendorverification");
+    const addVendorStatus = document.getElementById("addvendorstatus");
+    const addVendorVerification = document.getElementById("addvendorverification");
+    let editingVendorRow = null;
+    let documentModalTrigger = null;
+
+    function closeVendorDocumentsModal() {
+        vendorDocumentsModal.classList.remove("is-open");
+        vendorDocumentsModal.setAttribute("aria-hidden", "true");
+        if (documentModalTrigger && document.contains(documentModalTrigger)) {
+            documentModalTrigger.focus();
+        }
+        documentModalTrigger = null;
+    }
+
+    closeVendorDocumentsButton.addEventListener("click", closeVendorDocumentsModal);
+    vendorDocumentsModal.addEventListener("click", function(event) {
+        if (event.target === vendorDocumentsModal) {
+            closeVendorDocumentsModal();
+        }
+    });
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape" && vendorDocumentsModal.classList.contains("is-open")) {
+            closeVendorDocumentsModal();
+        }
+    });
+
+    function setVendorStatuses(row, accountStatus, verificationStatus) {
+        row.querySelectorAll(".vendor-account-status [data-status]").forEach(function(badge) {
+            badge.style.display = badge.dataset.status === accountStatus ? "flex" : "none";
+        });
+        row.querySelectorAll(".vendor-verification-status [data-status]").forEach(function(badge) {
+            badge.style.display = badge.dataset.status === verificationStatus ? "flex" : "none";
+        });
+    }
+
+    function getVendorStatus(row, selector) {
+        const badges = row.querySelectorAll(selector + " [data-status]");
+        let visibleBadge = null;
+        badges.forEach(function(badge) {
+            if (badge.style.display !== "none") {
+                visibleBadge = badge;
+            }
+        });
+        return visibleBadge ? visibleBadge.dataset.status : "";
+    }
+
+    function createVendorRow(vendor, savedIndex) {
+        const row = vendorTemplate.cloneNode(true);
+        if (savedIndex !== undefined) {
+            row.dataset.savedVendorIndex = String(savedIndex);
+        }
+        row.querySelector(".vendor-owner").textContent = vendor.name;
+        row.querySelector(".vendor-email").textContent = vendor.email;
+        row.querySelector(".vendor-stall").textContent = vendor.stall;
+        row.querySelector("#documents").classList.add("vendor-documents");
+        row.querySelector("#edit2").classList.add("edit-vendor");
+        row.querySelector("#delete2").classList.add("vendor-delete");
+        row.querySelectorAll("[id]").forEach(function(element) {
+            element.removeAttribute("id");
+        });
+        setVendorStatuses(row, vendor.status, vendor.verification);
+        return row;
+    }
+
+    // DATABASE TODO (load): replace this localStorage read with a GET request to your Java API.
+    const vendorStorageKey = "iskoeats.savedVendors";
+    const savedVendors = JSON.parse(localStorage.getItem(vendorStorageKey) || "[]");
+    if (!Array.isArray(savedVendors)) {
+        throw new TypeError("Saved vendor data must be an array.");
+    }
+
+    // Migrate the original hard-coded sample into shared storage once.
+    const sampleVendor = {
+        name: vendorTemplate.querySelector(".vendor-owner").textContent.trim(),
+        email: vendorTemplate.querySelector(".vendor-email").textContent.trim(),
+        stall: vendorTemplate.querySelector(".vendor-stall").textContent.trim(),
+        status: "Approved",
+        verification: "verified"
+    };
+    const sampleVendorSeedKey = "iskoeats.sampleVendorSeeded";
+    if (localStorage.getItem(sampleVendorSeedKey) !== "true") {
+        const sampleVendorExists = savedVendors.some(function(vendor) {
+            return vendor &&
+                typeof vendor.email === "string" &&
+                vendor.email.toLowerCase() === sampleVendor.email.toLowerCase();
+        });
+
+        if (!sampleVendorExists) {
+            savedVendors.unshift(sampleVendor);
+            localStorage.setItem(vendorStorageKey, JSON.stringify(savedVendors));
+        }
+        localStorage.setItem(sampleVendorSeedKey, "true");
+    }
+
+    function validateVendorRecords(vendors) {
+        if (!Array.isArray(vendors)) {
+            throw new TypeError("Saved vendor data must be an array.");
+        }
+
+        vendors.forEach(function(vendor) {
+            if (
+                !vendor ||
+                typeof vendor.name !== "string" ||
+                typeof vendor.email !== "string" ||
+                typeof vendor.stall !== "string" ||
+                ["Approved", "Pending", "Rejected"].indexOf(vendor.status) === -1 ||
+                ["verified", "notverified"].indexOf(vendor.verification) === -1
+            ) {
+                throw new TypeError("A saved vendor record is invalid.");
+            }
+        });
+    }
+
+    validateVendorRecords(savedVendors);
+
+    function updateVendorStatusCounts() {
+        let pendingCount = 0;
+        let approvedVerifiedCount = 0;
+
+        savedVendors.forEach(function(vendor) {
+            if (vendor.status === "Pending") {
+                pendingCount += 1;
+            }
+            if (vendor.status === "Approved" && vendor.verification === "verified") {
+                approvedVerifiedCount += 1;
+            }
+        });
+
+        if (document.body.classList.contains("vendor-mode")) {
+            pendingCounter.textContent = String(pendingCount);
+        }
+        document.getElementById("s3").textContent = String(approvedVerifiedCount);
+    }
+
+    function renderVendorRows() {
+        vendorList.querySelectorAll(".vendor-row").forEach(function(row) {
+            row.remove();
+        });
+        savedVendors.forEach(function(vendor, index) {
+            // Approved and verified vendors are managed in Remove Vendors.
+            if (vendor.status === "Approved" && vendor.verification === "verified") {
+                return;
+            }
+
+            vendorList.appendChild(createVendorRow(vendor, index));
+        });
+        updateVendorStatusCounts();
+    }
+
+    function refreshVendorRowsFromStorage() {
+        const updatedVendors = JSON.parse(localStorage.getItem(vendorStorageKey) || "[]");
+        validateVendorRecords(updatedVendors);
+        savedVendors.splice(0, savedVendors.length, ...updatedVendors);
+        editingVendorRow = null;
+        editVendorContainer.classList.remove("on");
+        renderVendorRows();
+    }
+
+    renderVendorRows();
+
+    window.addEventListener("storage", function(event) {
+        if (event.key === vendorStorageKey) {
+            refreshVendorRowsFromStorage();
+        }
+    });
+
+    window.addEventListener("pageshow", function(event) {
+        if (event.persisted) {
+            refreshVendorRowsFromStorage();
+        }
+    });
+
+    vendorList.addEventListener("click", function(event) {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        const documentsButton = event.target.closest("#documents, .vendor-documents");
+        if (documentsButton) {
+            const selectedVendorRow = documentsButton.closest(".vendor-row");
+            if (!selectedVendorRow) {
+                return;
+            }
+
+            vendorDocumentsName.textContent =
+                selectedVendorRow.querySelector(".vendor-owner").textContent.trim();
+            documentModalTrigger = documentsButton;
+            vendorDocumentsModal.classList.add("is-open");
+            vendorDocumentsModal.setAttribute("aria-hidden", "false");
+            closeVendorDocumentsButton.focus();
+            return;
+        }
+
+        const editButton = event.target.closest("#edit2, .edit-vendor");
+        if (!editButton) {
+            return;
+        }
+
+        editingVendorRow = editButton.closest(".vendor-row");
+        if (!editingVendorRow) {
+            return;
+        }
+
+        editVendorForm.querySelector("#editvendorname").value =
+            editingVendorRow.querySelector(".vendor-owner").textContent.trim();
+        editVendorForm.querySelector("#editvendoremail").value =
+            editingVendorRow.querySelector(".vendor-email").textContent.trim();
+        editVendorForm.querySelector("#editvendorstallname").value =
+            editingVendorRow.querySelector(".vendor-stall").textContent.trim();
+        editVendorStatus.value = getVendorStatus(editingVendorRow, ".vendor-account-status");
+        editVendorVerification.value = getVendorStatus(
+            editingVendorRow,
+            ".vendor-verification-status"
+        );
         editVendorContainer.classList.add("on");
     });
 
-     Cancel3.addEventListener("click", function(){
+    // Save edits to the selected vendor row, including both status values.
+    editVendorForm.querySelector("#Save").addEventListener("click", function() {
+        if (!editingVendorRow) {
+            alert("Select a vendor to edit first.");
+            return;
+        }
+
+        const name = editVendorForm.querySelector("#editvendorname").value.trim();
+        const email = editVendorForm.querySelector("#editvendoremail").value.trim();
+        const stall = editVendorForm.querySelector("#editvendorstallname").value.trim();
+        if (!name || !email || !stall) {
+            alert("Please fill out all vendor fields!");
+            return;
+        }
+
+        const updatedVendor = {
+            name: name,
+            email: email,
+            stall: stall,
+            status: editVendorStatus.value,
+            verification: editVendorVerification.value
+        };
+        const savedIndex = editingVendorRow.dataset.savedVendorIndex;
+        if (savedIndex !== undefined) {
+            const index = Number(savedIndex);
+            if (!Number.isInteger(index) || index < 0 || index >= savedVendors.length) {
+                throw new RangeError("The saved vendor row no longer matches its stored record.");
+            }
+
+            const updatedVendors = savedVendors.slice();
+            updatedVendors[index] = updatedVendor;
+            localStorage.setItem(vendorStorageKey, JSON.stringify(updatedVendors));
+            savedVendors[index] = updatedVendor;
+        }
+
+        editingVendorRow = null;
+        editVendorContainer.classList.remove("on");
+        renderVendorRows();
+    });
+
+    editVendorForm.querySelector("#Cancel3").addEventListener("click", function() {
+        editingVendorRow = null;
         editVendorContainer.classList.remove("on");
     });
+
+    // Add a row using the same status badges and layout as the sample vendor.
+    document.getElementById("Saveaddvendor").addEventListener("click", function() {
+        const name = document.getElementById("addvendorname").value.trim();
+        const email = document.getElementById("addvendoremail").value.trim();
+        const stall = document.getElementById("addvendorstallname").value.trim();
+        if (!name || !email || !stall) {
+            alert("Please fill out all vendor fields!");
+            return;
+        }
+
+        const vendor = {
+            name: name,
+            email: email,
+            stall: stall,
+            status: addVendorStatus.value,
+            verification: addVendorVerification.value
+        };
+        const updatedVendors = savedVendors.concat(vendor);
+        localStorage.setItem(vendorStorageKey, JSON.stringify(updatedVendors));
+        savedVendors.push(vendor);
+        renderVendorRows();
+        document.getElementById("addvendorname").value = "";
+        document.getElementById("addvendoremail").value = "";
+        document.getElementById("addvendorpassword").value = "";
+        document.getElementById("addvendorstallname").value = "";
+        addVendorStatus.value = "Pending";
+        addVendorVerification.value = "verified";
+        addVendorContainer.classList.remove("on");
+    });
+
+    document.getElementById("Canceladdvendor").addEventListener("click", function() {
+        addVendorContainer.classList.remove("on");
+    });
+
+
+
+
+
+
+
+    
+
+
+    // EYE VIEW IN PASSWORD FOR CUSTOMER SO THAT THEY I CAN SEE THE PASSWORD
+
+    const eyeview = document.getElementById("eyeview");
+    const password = document.getElementById("customerpassword");
+
+
+    eyeview.addEventListener("click", () => {
+        if (password.type === "password"){
+            password.type = "text";
+            eyeview.classList.replace("fa-eye-slash", "fa-eye");
+        } else {
+            password.type = "password";
+            eyeview.classList.replace("fa-eye", "fa-eye-slash");
+            }   
+    });
+
+    // EYE VIEW FOR VENDOR PASSWORD 
+
+    const eyeviewvendor = document.getElementById("eyeviewvendor");
+    const addvendorpassword = document.getElementById("addvendorpassword");
+
+    eyeviewvendor.addEventListener("click", () => {
+            if(addvendorpassword.type === "password"){
+                addvendorpassword.type = "text";
+                eyeviewvendor.classList.replace("fa-eye-slash"  , "fa-eye" );
+            } else {
+                addvendorpassword.type = "password";
+                eyeviewvendor.classList.replace( "fa-eye", "fa-eye-slash");
+            }
+    });
+
+
+    // Claude code, animation for sidebar contents
+
+    document.querySelectorAll('#sidebarcontents a').forEach(link => {
+    link.addEventListener('click', e => {
+        const box = link.querySelector('.side-options');
+        const rect = box.getBoundingClientRect();
+
+        const dot = document.createElement('span');
+        dot.className = 'ripple';
+        dot.style.left = (e.clientX - rect.left - 10) + 'px';
+        dot.style.top  = (e.clientY - rect.top - 10) + 'px';
+
+        box.appendChild(dot);
+        setTimeout(() => dot.remove(), 600);
+    });
+});
+
+
+
+
+
+// THis is for the message we see for that paperplane for vendor and customer containe at the admin panel
+
+
+const block = document.getElementById("block");
+const innerblock = document.getElementById("innerblock");
+const Form = document.getElementById("Form");
+const scrap = document.getElementById("scrap");
+const send = document.getElementById("send");
+
+document.addEventListener("click", function(event){
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    if (event.target.closest(".vendor-report, .student-report")) {
+        block.classList.add("pop");
+    }
+});
+
+scrap.addEventListener("click", function(){
+    block.classList.remove("pop");
+});
+
+send.addEventListener("click", function(){
+    block.classList.remove("pop");
+});
+
+block.addEventListener("click", function(event){
+    if (event.target === block) {
+        block.classList.remove("pop");
+    }
+});
+
+
+
+

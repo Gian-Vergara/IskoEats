@@ -1,0 +1,105 @@
+body{
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: rgb(211, 235, 255);
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#outercore{
+    background-color: rgb(255, 255, 255);
+    width: 50vh;
+    height: 70vh;
+    border-radius: 20px;
+    box-sizing: border-box;
+    padding: 20px;
+    display: flex;
+    position: relative;
+}
+
+#outercore > div{
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#doctitle{
+    display: flex;
+    color: rgb(151, 0, 0);
+    margin: 0 0 10px;
+    font-weight: 600;
+    font-size: 40px;
+}
+
+#vendorname{
+    color: rgb(61, 61, 61);
+    display: flex;
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+#innercore{
+    background-color: rgb(253, 251, 231);
+    padding: 20px;
+    box-sizing: border-box;
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+    border-radius: 20px;
+    box-shadow: inset 1px 1px 7px 1px rgb(209, 209, 209);
+}
+
+.fa-circle-xmark{
+    color: rgb(196, 0, 0);
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 30px;
+    cursor: pointer;
+}
+
+.fa-circle-xmark:hover{
+    color: rgb(153, 0, 0);
+}
+
+#core{
+    background-color: rgb(248, 247, 247);
+    box-sizing: border-box;
+    padding: 1px 12px;
+    width: auto;
+    height: 70px;
+    border-radius: 20px;
+    border: 3px solid rgb(255, 174, 0);
+    display: flex;
+    align-items: center;
+    background: linear-gradient(to right, rgb(255, 235, 235), rgb(255, 255, 255));
+    
+}
+
+#core:hover{
+    border: 3px solid rgb(197, 1, 1);
+}
+
+#docname{
+    padding-left: 12px ;
+    margin: 0;
+    font-size: 19px;
+}
+
+.fa-download{
+    background-color: rgb(126, 0, 0);
+    padding: 9px;
+    border-radius: 4px;
+    margin-left: auto;
+}
+
+.fa-file{
+    color: red;
+    font-size: 28px;
+}
