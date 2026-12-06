@@ -13,7 +13,6 @@ currently the data is stored in an array
 */
 
 
-const studentStorageKey = "iskoeats.savedStudents";
 const customerGrid = document.getElementById("customergrid");
 const searchBar = document.getElementById("searchbar");
 const searchIcon = document.getElementById("searchicon");
@@ -30,7 +29,7 @@ const editStudentPasswordRequirement = createPasswordRequirement(
 );
 const editStudentPasswordEye = editStudentForm.querySelector("#eyeview");
 const editStudentPasswordIcon = editStudentPasswordEye.querySelector("i");
-const savedStudents = JSON.parse(localStorage.getItem(studentStorageKey) || "[]");
+const savedStudents = [];
 let deletingStudentIndex = null;
 let editingStudentIndex = null;
 
@@ -136,15 +135,11 @@ function renderApprovedStudents() {
     if (approvedCount === 0) {
         const emptyMessage = document.createElement("p");
         emptyMessage.className = "empty-customer-list";
-        emptyMessage.textContent = "No approved students yet.";
+        emptyMessage.textContent = "No approved customers yet.";
         customerGrid.appendChild(emptyMessage);
     }
 
     applyStudentSearch();
-}
-
-function persistStudents() {
-    localStorage.setItem(studentStorageKey, JSON.stringify(savedStudents));
 }
 
 function getStudentIndex(card) {
@@ -188,7 +183,7 @@ document.getElementById("Cancel2").addEventListener("click", function() {
     editingStudentIndex = null;
 });
 
-document.getElementById("saveeditcustomer").addEventListener("click", function() {
+document.getElementById("saveeditcustomer").addEventListener("click", async function() {
     if (editingStudentIndex === null) {
         throw new Error("Select a student to edit first.");
     }
@@ -196,8 +191,6 @@ document.getElementById("saveeditcustomer").addEventListener("click", function()
     const name = editStudentForm.querySelector("#editFullname").value.trim();
     const email = editStudentForm.querySelector("#studentemailinfo").value.trim();
     const id = editStudentForm.querySelector("#studentid").value.trim();
-    const newPassword = editStudentPassword.value.trim();
-
     if (!name || !email || !id) {
         alert("Please fill out all fields!");
         return;
@@ -208,18 +201,29 @@ document.getElementById("saveeditcustomer").addEventListener("click", function()
         return;
     }
 
-    if (newPassword) {
-        alert("Password changes are unavailable until a secure backend is connected.");
+    const student = savedStudents[editingStudentIndex];
+    try {
+        const updated = await IskoEatsAuth.api(
+            "/admin/customers/" + encodeURIComponent(student.accountId),
+            {
+                method: "PUT",
+                body: {
+                    name: name,
+                    email: email,
+                    studentNumber: id,
+                    status: editStudentStatus.value,
+                    password: editStudentPassword.value
+                }
+            }
+        );
+        savedStudents[editingStudentIndex] = Object.assign({}, updated, {
+            accountId: updated.id,
+            id: updated.studentNumber
+        });
+    } catch (error) {
+        alert(error.message);
         return;
     }
-
-    savedStudents[editingStudentIndex] = {
-        name: name,
-        email: email,
-        id: id,
-        status: editStudentStatus.value
-    };
-    persistStudents();
     editStudentContainer.classList.remove("open");
     resetEditStudentPassword();
     editingStudentIndex = null;
@@ -231,31 +235,47 @@ document.getElementById("canceldelete").addEventListener("click", function() {
     deletingStudentIndex = null;
 });
 
-document.getElementById("confirmdelete").addEventListener("click", function() {
+document.getElementById("confirmdelete").addEventListener("click", async function() {
     if (deletingStudentIndex === null) {
         throw new Error("Select a student to delete first.");
     }
 
-    savedStudents.splice(deletingStudentIndex, 1);
-    persistStudents();
+    try {
+        await IskoEatsAuth.api(
+            "/admin/customers/" +
+                encodeURIComponent(savedStudents[deletingStudentIndex].accountId),
+            { method: "DELETE" }
+        );
+        savedStudents.splice(deletingStudentIndex, 1);
+    } catch (error) {
+        alert(error.message);
+        return;
+    }
     deletingStudentIndex = null;
     deletePopup.classList.remove("active");
     renderApprovedStudents();
 });
 
-validateStudentRecords(savedStudents);
-renderApprovedStudents();
-
-window.addEventListener("storage", function(event) {
-    if (event.key !== studentStorageKey) {
-        return;
-    }
-
-    const updatedStudents = JSON.parse(event.newValue || "[]");
-    validateStudentRecords(updatedStudents);
-    savedStudents.splice(0, savedStudents.length, ...updatedStudents);
-    renderApprovedStudents();
-});
+IskoEatsAuth.requireRole("ADMIN")
+    .then(async function(account) {
+        if (!account) return;
+        const customers = await IskoEatsAuth.api("/admin/customers");
+        savedStudents.splice(
+            0,
+            savedStudents.length,
+            ...customers.map(function(customer) {
+                return Object.assign({}, customer, {
+                    accountId: customer.id,
+                    id: customer.studentNumber
+                });
+            })
+        );
+        validateStudentRecords(savedStudents);
+        renderApprovedStudents();
+    })
+    .catch(function(error) {
+        alert(error.message);
+    });
 
 
 
@@ -367,14 +387,14 @@ function applyStudentSearch() {
             customerGrid.appendChild(emptyMessage);
         }
         emptyMessage.textContent = query
-            ? "No approved students match your search."
-            : "No approved students yet.";
+            ? "No approved customers match your search."
+            : "No approved customers yet.";
     } else if (emptyMessage) {
         emptyMessage.remove();
     }
 
     if (!query) {
-        searchStatus.textContent = cards.length + " approved student(s).";
+        searchStatus.textContent = cards.length + " approved customer(s).";
     } else if (matches.length === 0) {
         searchStatus.textContent = "No matches found.";
     } else {

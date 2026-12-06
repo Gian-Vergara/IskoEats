@@ -1,3 +1,7 @@
+IskoEatsAuth.requireRole("ADMIN").catch(function(error) {
+    alert(error.message);
+});
+
 document.querySelectorAll("#sidebarcontents a").forEach(function (link) {
     link.addEventListener("click", function (event) {
         const box = link.querySelector(".side-options");

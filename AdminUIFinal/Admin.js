@@ -1,7 +1,6 @@
 
 // NOTE: Code below is grouped by feature: navigation, student forms, student editing, then vendor editing.
-// DATABASE NOTE: Dev gonna use Java API, and that backend will connect to MySQL.
-// Replace the DATABASE TODO load/save markers with requests to that API; do not connect this page directly to MySQL.
+// Account data is loaded and saved through the Java API; never store account passwords in the browser.
 
     // STUDENT / VENDOR MODE AND ADD-FORM OPEN/CLOSE
 
@@ -18,7 +17,7 @@
 
     Choice1.addEventListener("click", function () {
         document.body.classList.remove("vendor-mode");
-        AddStudents.textContent = "+ Add Students";
+        AddStudents.textContent = "+ Add Customer";
         updatePendingCount();
     });
 
@@ -68,7 +67,7 @@
     const innerApprovalContainer = document.getElementById("innerapprovalcontainer");
     const pendingCounter = document.getElementById("s1");
     const approvedCounter = document.getElementById("s2");
-    const studentStorageKey = "iskoeats.savedStudents";
+    const savedStudents = [];
 
     function createStatusBadge(status) {
         const statusBadge = document.createElement("span");
@@ -89,6 +88,7 @@
         if (savedIndex !== undefined) {
             newcustomeruser.dataset.savedStudentIndex = String(savedIndex);
         }
+        newcustomeruser.dataset.accountId = String(student.accountId);
 
         const customernameinfo = document.createElement("span");
         customernameinfo.classList.add("Nameinfo");
@@ -156,49 +156,31 @@
     }
 
 
-    // DATABASE TODO (load): replace this localStorage read with a GET request to your Java API.
-    const storedStudents = localStorage.getItem(studentStorageKey);
-    const savedStudents = JSON.parse(localStorage.getItem(studentStorageKey) || "[]");
-    if (!Array.isArray(savedStudents)) {
-        throw new TypeError("Saved student data must be an array.");
-    }
-
     const initialStudentRow = innerApprovalContainer.querySelector("#customerinfo");
-    if (storedStudents === null && initialStudentRow) {
-        const initialStudent = {
-            name: initialStudentRow.querySelector("#Nameinfo").textContent.trim(),
-            email: initialStudentRow.querySelector("#Emailinfo").textContent.trim(),
-            id: initialStudentRow.querySelector("#Idinfo").textContent.trim(),
-            status: "Pending"
-        };
-        if (initialStudent.name && initialStudent.email && initialStudent.id) {
-            savedStudents.push(initialStudent);
-        }
-        localStorage.setItem(studentStorageKey, JSON.stringify(savedStudents));
-    }
-
     if (initialStudentRow) {
         initialStudentRow.remove();
     }
 
-    savedStudents.forEach(function(student, index) {
-        if (
-            !student ||
-            typeof student.name !== "string" ||
-            typeof student.email !== "string" ||
-            typeof student.id !== "string" ||
-            (student.status !== undefined &&
-                ["Approved", "Pending", "Rejected"].indexOf(student.status) === -1)
-        ) {
-            throw new TypeError("A saved student record is invalid.");
-        }
+    function toStudentRecord(account) {
+        return Object.assign({}, account, {
+            accountId: account.id,
+            id: account.studentNumber
+        });
+    }
 
-        if ((student.status || "Pending") !== "Approved") {
-            innerApprovalContainer.appendChild(createStudentRow(student, index));
-        }
-    });
+    function renderStudentRows() {
+        innerApprovalContainer.querySelectorAll(".customerinfo").forEach(function(row) {
+            row.remove();
+        });
+        savedStudents.forEach(function(student, index) {
+            if (student.status !== "Approved") {
+                innerApprovalContainer.appendChild(createStudentRow(student, index));
+            }
+        });
+        updatePendingCount();
+    }
 
-    savecustomer.addEventListener("click", function(){
+    savecustomer.addEventListener("click", async function(){
 
         const name = customername.value.trim();
         const email = customeremail.value.trim();
@@ -215,15 +197,22 @@
             return;
         }
 
-    const student = { name: name, email: email, id: id, status: "Pending" };
-    // DATABASE TODO (save): send this object to your Java API; the Java backend should write to MySQL.
-    // Add password handling on the backend, and never store a plain-text password in localStorage.
-    const updatedStudents = savedStudents.concat(student);
-    
-    localStorage.setItem(studentStorageKey, JSON.stringify(updatedStudents));
-    savedStudents.push(student);
-    innerApprovalContainer.appendChild(createStudentRow(student, savedStudents.length - 1));
-    updatePendingCount();
+    try {
+        const account = await IskoEatsAuth.api("/admin/customers", {
+            method: "POST",
+            body: {
+                name: name,
+                email: email,
+                password: customerpassword.value,
+                studentNumber: id
+            }
+        });
+        savedStudents.unshift(toStudentRecord(account));
+        renderStudentRows();
+    } catch (error) {
+        alert(error.message);
+        return;
+    }
 
 
     customername.value = "";
@@ -310,7 +299,7 @@
 
 
     // Save the edited customer details and close the edit modal.
-    editCustomerSave.addEventListener("click", function(){
+    editCustomerSave.addEventListener("click", async function(){
         const name = editStudentContainer.querySelector("#editFullname").value.trim();
         const email = editStudentContainer.querySelector("#studentemailinfo").value.trim();
         const id = editStudentContainer.querySelector("#studentid").value.trim();
@@ -330,12 +319,6 @@
             return;
         }
 
-        const updatedStudent = {
-            name: name,
-            email: email,
-            id: id,
-            status: studentStatus.value
-        };
         const savedIndex = editingStudentRow.dataset.savedStudentIndex;
 
         if (savedIndex === undefined) {
@@ -347,16 +330,31 @@
             throw new RangeError("The saved student row no longer matches its stored record.");
         }
 
-        const updatedStudents = savedStudents.slice();
-        updatedStudents[index] = updatedStudent;
-        localStorage.setItem(studentStorageKey, JSON.stringify(updatedStudents));
-        savedStudents[index] = updatedStudent;
+        try {
+            const updatedStudent = await IskoEatsAuth.api(
+                "/admin/customers/" + encodeURIComponent(editingStudentRow.dataset.accountId),
+                {
+                    method: "PUT",
+                    body: {
+                        name: name,
+                        email: email,
+                        studentNumber: id,
+                        status: studentStatus.value,
+                        password: editStudentPassword.value
+                    }
+                }
+            );
+            savedStudents[index] = toStudentRecord(updatedStudent);
+        } catch (error) {
+            alert(error.message);
+            return;
+        }
 
-        if (updatedStudent.status === "Approved") {
+        if (savedStudents[index].status === "Approved") {
             editingStudentRow.remove();
         } else {
             editingStudentRow.querySelector(".statusinfo").replaceChildren(
-                createStatusBadge(studentStatus.value)
+                createStatusBadge(savedStudents[index].status)
             );
         }
 
@@ -448,6 +446,7 @@
         if (savedIndex !== undefined) {
             row.dataset.savedVendorIndex = String(savedIndex);
         }
+        row.dataset.accountId = String(vendor.accountId);
         row.querySelector(".vendor-owner").textContent = vendor.name;
         row.querySelector(".vendor-email").textContent = vendor.email;
         row.querySelector(".vendor-stall").textContent = vendor.stall;
@@ -461,34 +460,13 @@
         return row;
     }
 
-    // DATABASE TODO (load): replace this localStorage read with a GET request to your Java API.
-    const vendorStorageKey = "iskoeats.savedVendors";
-    const savedVendors = JSON.parse(localStorage.getItem(vendorStorageKey) || "[]");
-    if (!Array.isArray(savedVendors)) {
-        throw new TypeError("Saved vendor data must be an array.");
-    }
+    const savedVendors = [];
 
-    // Migrate the original hard-coded sample into shared storage once.
-    const sampleVendor = {
-        name: vendorTemplate.querySelector(".vendor-owner").textContent.trim(),
-        email: vendorTemplate.querySelector(".vendor-email").textContent.trim(),
-        stall: vendorTemplate.querySelector(".vendor-stall").textContent.trim(),
-        status: "Approved",
-        verification: "verified"
-    };
-    const sampleVendorSeedKey = "iskoeats.sampleVendorSeeded";
-    if (localStorage.getItem(sampleVendorSeedKey) !== "true") {
-        const sampleVendorExists = savedVendors.some(function(vendor) {
-            return vendor &&
-                typeof vendor.email === "string" &&
-                vendor.email.toLowerCase() === sampleVendor.email.toLowerCase();
+    function toVendorRecord(account) {
+        return Object.assign({}, account, {
+            accountId: account.id,
+            stall: account.stallName
         });
-
-        if (!sampleVendorExists) {
-            savedVendors.unshift(sampleVendor);
-            localStorage.setItem(vendorStorageKey, JSON.stringify(savedVendors));
-        }
-        localStorage.setItem(sampleVendorSeedKey, "true");
     }
 
     function validateVendorRecords(vendors) {
@@ -546,28 +524,7 @@
         updateVendorStatusCounts();
     }
 
-    function refreshVendorRowsFromStorage() {
-        const updatedVendors = JSON.parse(localStorage.getItem(vendorStorageKey) || "[]");
-        validateVendorRecords(updatedVendors);
-        savedVendors.splice(0, savedVendors.length, ...updatedVendors);
-        editingVendorRow = null;
-        editVendorContainer.classList.remove("on");
-        renderVendorRows();
-    }
-
     renderVendorRows();
-
-    window.addEventListener("storage", function(event) {
-        if (event.key === vendorStorageKey) {
-            refreshVendorRowsFromStorage();
-        }
-    });
-
-    window.addEventListener("pageshow", function(event) {
-        if (event.persisted) {
-            refreshVendorRowsFromStorage();
-        }
-    });
 
     vendorList.addEventListener("click", function(event) {
         if (!(event.target instanceof Element)) {
@@ -617,7 +574,7 @@
     });
 
     // Save edits to the selected vendor row, including both status values.
-    editVendorForm.querySelector("#Save").addEventListener("click", function() {
+    editVendorForm.querySelector("#Save").addEventListener("click", async function() {
         if (!editingVendorRow) {
             alert("Select a vendor to edit first.");
             return;
@@ -636,13 +593,6 @@
             return;
         }
 
-        const updatedVendor = {
-            name: name,
-            email: email,
-            stall: stall,
-            status: editVendorStatus.value,
-            verification: editVendorVerification.value
-        };
         const savedIndex = editingVendorRow.dataset.savedVendorIndex;
         if (savedIndex !== undefined) {
             const index = Number(savedIndex);
@@ -650,10 +600,26 @@
                 throw new RangeError("The saved vendor row no longer matches its stored record.");
             }
 
-            const updatedVendors = savedVendors.slice();
-            updatedVendors[index] = updatedVendor;
-            localStorage.setItem(vendorStorageKey, JSON.stringify(updatedVendors));
-            savedVendors[index] = updatedVendor;
+            try {
+                const updatedVendor = await IskoEatsAuth.api(
+                    "/admin/vendors/" + encodeURIComponent(editingVendorRow.dataset.accountId),
+                    {
+                        method: "PUT",
+                        body: {
+                            name: name,
+                            email: email,
+                            stallName: stall,
+                            status: editVendorStatus.value,
+                            verification: editVendorVerification.value,
+                            password: editVendorPassword.value
+                        }
+                    }
+                );
+                savedVendors[index] = toVendorRecord(updatedVendor);
+            } catch (error) {
+                alert(error.message);
+                return;
+            }
         }
 
         editingVendorRow = null;
@@ -671,7 +637,7 @@
     });
 
     // Add a row using the same status badges and layout as the sample vendor.
-    document.getElementById("Saveaddvendor").addEventListener("click", function() {
+    document.getElementById("Saveaddvendor").addEventListener("click", async function() {
         const name = document.getElementById("addvendorname").value.trim();
         const email = document.getElementById("addvendoremail").value.trim();
         const stall = document.getElementById("addvendorstallname").value.trim();
@@ -685,16 +651,24 @@
             return;
         }
 
-        const vendor = {
-            name: name,
-            email: email,
-            stall: stall,
-            status: addVendorStatus.value,
-            verification: addVendorVerification.value
-        };
-        const updatedVendors = savedVendors.concat(vendor);
-        localStorage.setItem(vendorStorageKey, JSON.stringify(updatedVendors));
-        savedVendors.push(vendor);
+        let account;
+        try {
+            account = await IskoEatsAuth.api("/admin/vendors", {
+                method: "POST",
+                body: {
+                    name: name,
+                    email: email,
+                    password: addvendorpassword.value,
+                    stallName: stall,
+                    status: addVendorStatus.value,
+                    verification: addVendorVerification.value
+                }
+            });
+        } catch (error) {
+            alert(error.message);
+            return;
+        }
+        savedVendors.unshift(toVendorRecord(account));
         renderVendorRows();
         document.getElementById("addvendorname").value = "";
         document.getElementById("addvendoremail").value = "";
@@ -711,6 +685,45 @@
         addVendorPasswordRequirement.reset();
         resetPasswordVisibility(addvendorpassword, eyeviewvendor);
     });
+
+    async function loadAccountsFromDatabase() {
+        try {
+            const results = await Promise.all([
+                IskoEatsAuth.api("/admin/customers"),
+                IskoEatsAuth.api("/admin/vendors")
+            ]);
+            savedStudents.splice(
+                0,
+                savedStudents.length,
+                ...results[0].map(toStudentRecord)
+            );
+            savedVendors.splice(
+                0,
+                savedVendors.length,
+                ...results[1].map(toVendorRecord)
+            );
+            renderStudentRows();
+            renderVendorRows();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    IskoEatsAuth.requireRole("ADMIN")
+        .then(function(account) {
+            if (account) {
+                document.getElementById("AnotherText").textContent = account.name;
+                document.getElementById("Logoutbtn").addEventListener("click", function() {
+                    IskoEatsAuth.logout().catch(function(error) {
+                        alert(error.message);
+                    });
+                });
+                return loadAccountsFromDatabase();
+            }
+        })
+        .catch(function(error) {
+            alert(error.message);
+        });
 
 
 

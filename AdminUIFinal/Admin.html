@@ -2,6 +2,8 @@
 
 <html lang="en">
 <head>
+    <script>document.documentElement.classList.add("auth-pending");</script>
+    <style>html.auth-pending body{visibility:hidden}</style>
 
     <script>
         if (new URLSearchParams(window.location.search).has("embedded")) {
@@ -16,9 +18,9 @@
     <script src="https://kit.fontawesome.com/895c43d99c.js" crossorigin="anonymous" defer></script>
 
     <!-- Javascript Link -->
+    <script src="../auth.js" defer></script>
     <script src="password-validation.js" defer></script>
     <script src = "Admin.js" defer></script>
-    <script src = "removeusers.js" defer></script>
     <script src = "sidebar.js" defer></script>
 
 
@@ -81,7 +83,7 @@
         <div id = "outsideChoice">
             <div id = "Pick">
                 <div class = "pick" id  = "Choice1">
-                    <span id = "student" class = "options">Students</span>
+                    <span id = "student" class = "options">Customers</span>
                 </div>
                 <div class = "pick" id = "Choice2">
                     <span class = "Vendors" id = "vendor" class = "options">Vendors</span>
@@ -93,7 +95,7 @@
 
         <!--Adding student/customer button-->
         <span>
-            <button type = "button" id = "Buttonforstudents">+ Add Students</button>
+            <button type = "button" id = "Buttonforstudents">+ Add Customer</button>
         </span>
      </div>
 
@@ -101,7 +103,7 @@
         <div id = "innereditstudentcontainer">
 
             <div id = "Intrologin">
-                <h3>Add Student</h3>
+                <h3>Add Customer</h3>
             </div>
 
             <div id = "Fullname1" class = "text">Full Name</div>
@@ -114,6 +116,8 @@
             <div class="password-label-row">
                 <div id="Password1" class="text">Password</div>
                 <span id="customerpasswordhelp" class="password-requirement">
+                    <span data-password-rule="length">8 characters</span>
+                    <span class="password-rule-join">+</span>
                     <span data-password-rule="number">1 number</span>
                     <span class="password-rule-join">+</span>
                     <span data-password-rule="special">1 special character</span>
@@ -206,7 +210,7 @@
     <div id = "editstudentcontainer">
             <div id = "innereditstudentcontainer">
                 <div id = "Intrologin">
-                    <h3>Add Student</h3>
+                    <h3>Edit Customer</h3>
                 </div>
                 <div id = "Fullname1" class = "text">Full Name</div>
                 <input type = "text" id = "editFullname" class = "inputbox">
@@ -215,6 +219,8 @@
                 <div class="password-label-row">
                     <div class="text">New Password</div>
                     <span id="editstudentpasswordhelp" class="password-requirement">
+                        <span data-password-rule="length">8 characters</span>
+                        <span class="password-rule-join">+</span>
                         <span data-password-rule="number">1 number</span>
                         <span class="password-rule-join">+</span>
                         <span data-password-rule="special">1 special character</span>
@@ -381,6 +387,8 @@
             <div class="password-label-row">
                 <div class="text">Password</div>
                 <span id="addvendorpasswordhelp" class="password-requirement">
+                    <span data-password-rule="length">8 characters</span>
+                    <span class="password-rule-join">+</span>
                     <span data-password-rule="number">1 number</span>
                     <span class="password-rule-join">+</span>
                     <span data-password-rule="special">1 special character</span>
@@ -433,6 +441,8 @@
             <div class="password-label-row">
                 <div class="text">New Password</div>
                 <span id="editvendorpasswordhelp" class="password-requirement">
+                    <span data-password-rule="length">8 characters</span>
+                    <span class="password-rule-join">+</span>
                     <span data-password-rule="number">1 number</span>
                     <span class="password-rule-join">+</span>
                     <span data-password-rule="special">1 special character</span>

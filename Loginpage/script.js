@@ -60,14 +60,19 @@ form.addEventListener("submit", (e) => {
   btn.disabled = true;
   btn.textContent = "LOGGING IN...";
 
-  // TODO: replace with your real login request, e.g.
-  // fetch("/api/login", { method: "POST", headers: {"Content-Type": "application/json"},
-  //   body: JSON.stringify({ email: emailInput.value.trim(), password: passwordInput.value }) })
-  setTimeout(() => {
+  // Admin registration stays intentionally absent; the first admin is bootstrapped from environment settings.
+  IskoEatsAuth.login(emailInput.value.trim(), passwordInput.value)
+    .then((account) => {
+      IskoEatsAuth.redirectForRole(account.role);
+    })
+    .catch((error) => {
+      passwordError.textContent = error.message;
+      passwordInput.classList.add("invalid");
+    })
+    .finally(() => {
     btn.disabled = false;
     btn.textContent = "LOG IN";
-    alert("Login form is working. Connect it to your backend next.");
-  }, 600);
+    });
 });
 
 // ----- Close button & forgot password (placeholders) -----

@@ -31,9 +31,9 @@ function syncFromVendor() {
 }
 setInterval(syncFromVendor, 20000);
 
-const customerName = 'John Doe Silvas';
-const customerFirst = customerName.trim().split(/\s+/)[0];
-const customerLast  = customerName.trim().split(/\s+/).pop();
+let customerName = '';
+let customerFirst = '';
+let customerLast = '';
 let cart = {};
 let sortMode = 'asc';
 let stallFilter = null;
@@ -108,7 +108,9 @@ $('menuHelp').onclick = () => {
   window.open('https://mail.google.com/mail/u/0/?fs=1&to=IskoEatsPH@gmail.com&tf=cm', '_blank');
   closePopups();
 };
-$('menuLogout').onclick = () => { cart = {}; location.reload(); };
+$('menuLogout').onclick = () => {
+  IskoEatsAuth.logout().catch(error => toast(error.message));
+};
 document.addEventListener('click', e => {
   if (!e.target.closest('.burger-menu,.select-menu')) closePopups();
 });
@@ -329,5 +331,16 @@ $('orderFilterMenu').querySelectorAll('button').forEach(btn => btn.onclick = () 
 });
 
 function renderAll() { renderMap(); renderMenu(); renderCart(); renderOrders(); updateBar(); }
-$('customerName').textContent = customerName;
+IskoEatsAuth.requireRole('CUSTOMER')
+  .then(account => {
+    if (!account) return;
+    customerName = account.name;
+    const nameParts = customerName.trim().split(/\s+/);
+    customerFirst = nameParts[0] || '';
+    customerLast = nameParts[nameParts.length - 1] || customerFirst;
+    $('customerName').textContent = customerName;
+  })
+  .catch(error => {
+    toast(error.message);
+  });
 renderAll();

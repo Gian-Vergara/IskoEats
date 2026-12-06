@@ -1,5 +1,4 @@
 // Load, search, edit, and delete vendors from the shared admin storage.
-const vendorStorageKey = "iskoeats.savedVendors";
 const vendorGrid = document.getElementById("vendorgrid");
 const searchBar = document.getElementById("searchbar");
 const searchIcon = document.getElementById("searchicon");
@@ -16,7 +15,7 @@ const editVendorPasswordRequirement = createPasswordRequirement(
     document.getElementById("editvendorpasswordhelp"),
     false
 );
-let savedVendors = JSON.parse(localStorage.getItem(vendorStorageKey) || "[]");
+let savedVendors = [];
 let deletingVendorIndex = null;
 let editingVendorIndex = null;
 
@@ -107,10 +106,6 @@ function createVendorCard(vendor, index) {
     actions.append(editButton, deleteButton);
     card.append(name, email, shopName, accountStatus, verification, actions);
     return card;
-}
-
-function persistVendors(vendors) {
-    localStorage.setItem(vendorStorageKey, JSON.stringify(vendors));
 }
 
 function getVendorIndex(card) {
@@ -293,7 +288,7 @@ document.getElementById("cancelvendor").addEventListener("click", function() {
     editingVendorIndex = null;
 });
 
-document.getElementById("saveeditvendor").addEventListener("click", function() {
+document.getElementById("saveeditvendor").addEventListener("click", async function() {
     if (editingVendorIndex === null) {
         throw new Error("Select a vendor to edit first.");
     }
@@ -301,7 +296,6 @@ document.getElementById("saveeditvendor").addEventListener("click", function() {
     const name = editVendorForm.querySelector("#editvendorname").value.trim();
     const email = editVendorForm.querySelector("#editvendoremail").value.trim();
     const stall = editVendorForm.querySelector("#editvendorstallname").value.trim();
-    const newPassword = editVendorPassword.value.trim();
     const status = editVendorForm.querySelector("#editvendorstatus").value;
     const verification =
         editVendorForm.querySelector("#editvendorverification").value;
@@ -316,22 +310,29 @@ document.getElementById("saveeditvendor").addEventListener("click", function() {
         return;
     }
 
-    if (newPassword) {
-        alert("Password changes are unavailable until a secure backend is connected.");
+    const vendor = savedVendors[editingVendorIndex];
+    try {
+        const updated = await IskoEatsAuth.api(
+            "/admin/vendors/" + encodeURIComponent(vendor.id),
+            {
+                method: "PUT",
+                body: {
+                    name: name,
+                    email: email,
+                    stallName: stall,
+                    status: status,
+                    verification: verification,
+                    password: editVendorPassword.value
+                }
+            }
+        );
+        savedVendors[editingVendorIndex] = Object.assign({}, updated, {
+            stall: updated.stallName
+        });
+    } catch (error) {
+        alert(error.message);
         return;
     }
-
-    const updatedVendor = {
-        name: name,
-        email: email,
-        stall: stall,
-        status: status,
-        verification: verification
-    };
-    const updatedVendors = savedVendors.slice();
-    updatedVendors[editingVendorIndex] = updatedVendor;
-    persistVendors(updatedVendors);
-    savedVendors = updatedVendors;
     editingVendorIndex = null;
     editVendorContainer.classList.remove("open");
     resetEditVendorPassword();
@@ -344,7 +345,7 @@ document.getElementById("canceldelete").addEventListener("click", function() {
     confirmDeleteButton.disabled = false;
 });
 
-document.getElementById("confirmdelete").addEventListener("click", function() {
+document.getElementById("confirmdelete").addEventListener("click", async function() {
     if (confirmDeleteButton.disabled) {
         return;
     }
@@ -355,10 +356,17 @@ document.getElementById("confirmdelete").addEventListener("click", function() {
         throw new Error("Select a vendor to delete first.");
     }
 
-    const updatedVendors = savedVendors.slice();
-    updatedVendors.splice(deletingVendorIndex, 1);
-    persistVendors(updatedVendors);
-    savedVendors = updatedVendors;
+    try {
+        await IskoEatsAuth.api(
+            "/admin/vendors/" + encodeURIComponent(savedVendors[deletingVendorIndex].id),
+            { method: "DELETE" }
+        );
+        savedVendors.splice(deletingVendorIndex, 1);
+    } catch (error) {
+        confirmDeleteButton.disabled = false;
+        alert(error.message);
+        return;
+    }
     deletingVendorIndex = null;
     deletePopup.classList.remove("active");
     renderVendors();
@@ -373,21 +381,16 @@ searchBar.addEventListener("keydown", function(event) {
     }
 });
 
-validateVendorRecords(savedVendors);
-renderVendors();
-
-window.addEventListener("storage", function(event) {
-    if (event.key !== vendorStorageKey) {
-        return;
-    }
-
-    const updatedVendors = JSON.parse(event.newValue || "[]");
-    validateVendorRecords(updatedVendors);
-    savedVendors = updatedVendors;
-    editingVendorIndex = null;
-    deletingVendorIndex = null;
-    editVendorContainer.classList.remove("open");
-    resetEditVendorPassword();
-    deletePopup.classList.remove("active");
-    renderVendors();
-});
+IskoEatsAuth.requireRole("ADMIN")
+    .then(async function(account) {
+        if (!account) return;
+        const vendors = await IskoEatsAuth.api("/admin/vendors");
+        savedVendors = vendors.map(function(vendor) {
+            return Object.assign({}, vendor, { stall: vendor.stallName });
+        });
+        validateVendorRecords(savedVendors);
+        renderVendors();
+    })
+    .catch(function(error) {
+        alert(error.message);
+    });

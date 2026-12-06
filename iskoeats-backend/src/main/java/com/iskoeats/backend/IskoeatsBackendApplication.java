@@ -1,0 +1,13 @@
+package com.iskoeats.backend;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class IskoeatsBackendApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(IskoeatsBackendApplication.class, args);
+	}
+
+}

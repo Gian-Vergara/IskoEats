@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>document.documentElement.classList.add("auth-pending");</script>
+    <style>html.auth-pending body{visibility:hidden}</style>
     <script>
         if (new URLSearchParams(window.location.search).has("embedded")) {
             document.documentElement.classList.add("embedded-page");
@@ -11,6 +13,7 @@
     <link rel="preconnect" href="https://kit.fontawesome.com" crossorigin>
     <script src="https://kit.fontawesome.com/895c43d99c.js" crossorigin="anonymous" defer></script>
 
+    <script src="../auth.js" defer></script>
     <script src="inbox.js" defer></script>
     <script src="sidebar.js" defer></script>
     <link rel="icon" type="image/png" href="Photos/Iskoeatslogo3.png">

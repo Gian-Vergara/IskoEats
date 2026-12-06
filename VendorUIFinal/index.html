@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#a3263d">
+<script>document.documentElement.classList.add("auth-pending");</script>
+<style>html.auth-pending body{visibility:hidden}</style>
 <link rel="icon" type="image/png" href="../AdminUIFinal/Photos/Iskoeatslogo3.png?v=2">
 <title>IskoEats</title>
 
@@ -22,7 +24,7 @@
     <span id="burgerX" class="x hidden">X</span>
   </button>
   <img class="logo" src="assets/icon_logo.png" alt="IskoEats">
-  <div class="welcome"><b>Welcome!</b><br><span id="customerName">John Doe Silvas</span></div>
+  <div class="welcome"><b>Welcome!</b><br><span id="customerName"></span></div>
 
   <!-- dropdown opened by the burger: Allergens / Help and Support / Log out -->
   <nav id="burgerMenu" class="burger-menu hidden">
@@ -44,7 +46,7 @@
   <!-- ===== PAGE: INFO ===== -->
   <section id="page-map" class="page">
     <div class="map-info">
-    <div class="reminder"><h2>Burger Queen</h2><p>True Taste of Burger</p></div>
+    <div class="reminder"><h2></h2><p>True Taste of Burger</p></div>
     <h2 class="map-title">Map Location:  </h2>
     <br>
     <h2 class="map-title">Opening Hours: 7:00 AM - 7:00 PM </h2>
@@ -58,7 +60,7 @@
     <h2>Edit Stall Information</h2>
 
     <label>Stall Name</label>
-    <input type="text" id="stallNameInput" value="Burger Queen">
+    <input type="text" id="stallNameInput" value="">
 
     <label>Description</label>
     <textarea id="stallDescInput">True Taste of Burger</textarea>
@@ -277,6 +279,7 @@
 </main>
 
 <!-- JS is linked here (the JS builds everything inside the empty containers above) -->
+<script src="../auth.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

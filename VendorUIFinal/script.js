@@ -29,7 +29,7 @@ function syncFromVendor() {
 }
 setInterval(syncFromVendor, 20000);
 
-const customerName = 'John Doe Silvas';
+let customerName = '';
 let sortMode = 'asc';
 let stallFilter = null;
 let currentPage = 'map';
@@ -124,7 +124,9 @@ $('burgerBtn').onclick = e => {
   }
 };
 
-$('menuLogout').onclick = () => {location.reload();};
+$('menuLogout').onclick = () => {
+  IskoEatsAuth.logout().catch(error => alert(error.message));
+};
 document.addEventListener('click', e => {
   if (!e.target.closest('.burger-menu,.select-menu')) closePopups();
 });
@@ -185,7 +187,20 @@ function updateBar() {}
 
 
 
-$('customerName').textContent = customerName;
+IskoEatsAuth.requireRole('VENDOR')
+  .then(account => {
+    if (!account) return;
+    customerName = account.name;
+    const stallName = account.stallName || account.name;
+    $('customerName').textContent = customerName;
+    document.querySelector('.reminder h2').textContent = stallName;
+    $('stallNameInput').value = stallName;
+    vendors[2].name = stallName;
+    renderAll();
+  })
+  .catch(error => {
+    alert(error.message);
+  });
 
 function renderIncomingOrders(){
 
@@ -265,19 +280,29 @@ if(closeBtn){
 
 if(saveBtn){
 
-    saveBtn.onclick = () => {
+    saveBtn.onclick = async () => {
+        const stallName = $('stallNameInput').value.trim();
+        if (!stallName) {
+            alert('Enter a stall name.');
+            return;
+        }
 
-        document.querySelector('.reminder h2').textContent =
-            $('stallNameInput').value;
-
-        document.querySelector('.reminder p').textContent =
-            $('stallDescInput').value;
-
-        document.querySelectorAll('.map-title')[1].textContent =
-            'Opening Hours: ' + $('stallHoursInput').value;
-
-        stallModal.classList.add('hidden');
-
+        try {
+            const updatedAccount = await IskoEatsAuth.api('/vendor/profile', {
+                method: 'PUT',
+                body: { stallName: stallName }
+            });
+            document.querySelector('.reminder h2').textContent = updatedAccount.stallName;
+            document.querySelector('.reminder p').textContent =
+                $('stallDescInput').value;
+            document.querySelectorAll('.map-title')[1].textContent =
+                'Opening Hours: ' + $('stallHoursInput').value;
+            vendors[2].name = updatedAccount.stallName;
+            renderAll();
+            stallModal.classList.add('hidden');
+        } catch (error) {
+            alert(error.message);
+        }
     };
 
 }

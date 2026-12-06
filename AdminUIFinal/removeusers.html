@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>document.documentElement.classList.add("auth-pending");</script>
+    <style>html.auth-pending body{visibility:hidden}</style>
     <script>
         if (new URLSearchParams(window.location.search).has("embedded")) {
             document.documentElement.classList.add("embedded-page");
@@ -14,6 +16,7 @@
     <script src="https://kit.fontawesome.com/895c43d99c.js" crossorigin="anonymous" defer></script>
 
     <!-- JavaScript Link -->
+    <script src="../auth.js" defer></script>
     <script src="password-validation.js" defer></script>
     <script src="removeusers.js" defer></script>
     <script src="sidebar.js" defer></script>
@@ -106,7 +109,7 @@
     <div id = container>
         <div>
             <div id = "searchcontainer">
-                <button type="button" id="searchicon" aria-label="Search approved students">
+                <button type="button" id="searchicon" aria-label="Search approved customers">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 </button>
                 <input id = "searchbar" type = "search" placeholder="Search Customer">
@@ -133,6 +136,8 @@
             <div class="password-label-row">
                 <div class="text">New Password</div>
                 <span id="editnewpasswordhelp" class="password-requirement">
+                    <span data-password-rule="length">8 characters</span>
+                    <span class="password-rule-join">+</span>
                     <span data-password-rule="number">1 number</span>
                     <span class="password-rule-join">+</span>
                     <span data-password-rule="special">1 special character</span>
